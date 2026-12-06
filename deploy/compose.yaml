@@ -1,17 +1,14 @@
-# Production stack on the server, compose project "prod".
-# CI copies this file and the scripts to /srv/personal-crm, where .env with the
-# database settings lives (created by hand, never in git). APP_IMAGE is set by deploy.sh.
+# Each server environment has its own directory, .env and Compose project.
+# APP_IMAGE and the loopback port are set by deploy.sh.
 
 # Container logs are capped so they cannot fill the disk
 x-logging: &logging
-  driver: json-file
-  options:
-    max-size: "10m"
-    max-file: "3"
+  driver: journald
 
 # Everything that runs the app image: the app itself and its one-off jobs
 x-app: &app
   image: ${APP_IMAGE:?run deploy.sh, it sets APP_IMAGE}
+  mem_limit: ${APP_MEMORY_LIMIT:-0}
   environment: &database-environment
     POSTGRES_HOST: db
     POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
@@ -26,6 +23,7 @@ x-app: &app
 services:
   db:
     image: postgres:18
+    mem_limit: ${DB_MEMORY_LIMIT:-0}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
@@ -54,9 +52,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env}
     restart: unless-stopped
-    # nginx proxies app.lichnocrm.ru here
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
     healthcheck:
       test:
         ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]

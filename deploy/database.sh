@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Shared production database helpers. Source from scripts running in this directory.
+# Shared database helpers. Source from scripts running in this directory.
 
 umask 077
 
 compose() {
-  docker compose -p prod "$@"
+  docker compose -p "${deploy_environment:-prod}" "$@"
 }
 
 step() {
@@ -12,9 +12,11 @@ step() {
 }
 
 lock_operations() {
-  # Deploy and restore must never change the production stack at the same time.
+  # The lock lives in the environment directory alongside its Compose file.
   exec 9>operations.lock
-  if ! flock --nonblock 9; then
+  if [ "${deploy_environment:-prod}" = staging ]; then
+    flock 9
+  elif ! flock --nonblock 9; then
     echo "Another deploy or restore is running. Try again after it finishes." >&2
     exit 1
   fi

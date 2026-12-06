@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploys one app image on the server. CI copies deploy/ to /srv/personal-crm and runs
-#   bash deploy.sh <image> [<registry user>]
+# Deploys one app image from the environment directory:
+#   bash deploy.sh <prod|staging> <image> [<registry user>]
 # with a short-lived GHCR token on stdin when a registry user is given.
 # Order: backup → image → database → migrations → new app → smoke /health.
 # A failed step stops the script with an error; nothing is rolled back automatically
@@ -10,19 +10,44 @@ set -euo pipefail
 cd "$(dirname "$0")"
 source ./database.sh
 
-APP_DOMAIN="app.lichnocrm.ru"
+deploy_environment="${1:-}"
+case "$deploy_environment" in
+  prod)
+    deploy_directory=/srv/personal-crm
+    APP_DOMAIN="app.lichnocrm.ru"
+    export APP_PORT=3000
+    ;;
+  staging)
+    deploy_directory=/srv/personal-crm-staging
+    APP_DOMAIN="test-app.lichnocrm.ru"
+    export APP_PORT=3001 APP_MEMORY_LIMIT=384m DB_MEMORY_LIMIT=256m
+    ;;
+  *)
+    echo "Usage: bash deploy.sh <prod|staging> <image> [<registry user>]" >&2
+    exit 1
+    ;;
+esac
+if [ "$(pwd -P)" != "$deploy_directory" ]; then
+  echo "Use the copy of deploy.sh in $deploy_directory." >&2
+  exit 1
+fi
 # Successfully deployed images, oldest first: the previous and the current one
 RELEASES_FILE="releases"
 
-image="${1:?usage: deploy.sh <image> [<registry user>]}"
-registry_user="${2:-}"
+image="${2:?an app image is required}"
+registry_user="${3:-}"
 export APP_IMAGE="$image"
 
 lock_operations
 
-step "Database backup before deployment"
-current_app
-backup_database "$current_image" pre-deploy
+if [ "$deploy_environment" = prod ]; then
+  step "Database backup before deployment"
+  current_app
+  backup_database "$current_image" pre-deploy
+elif [ ! -f database-initialized ]; then
+  echo "Initialize the staging database with restore.sh --staging before deployment." >&2
+  exit 1
+fi
 
 step "Image $image"
 # Tags are commit SHAs and never change, so an image already on the server is the right one
@@ -30,17 +55,23 @@ if docker image inspect "$image" >/dev/null 2>&1; then
   echo "Already on the server"
 else
   if [ -n "$registry_user" ]; then
-    docker login ghcr.io --username "$registry_user" --password-stdin >/dev/null
-    trap 'docker logout ghcr.io >/dev/null' EXIT
+    (
+      # Concurrent jobs must not overwrite each other's registry credentials.
+      DOCKER_CONFIG="$(mktemp -d)"
+      export DOCKER_CONFIG
+      trap 'rm -f -- "$DOCKER_CONFIG/config.json"; rmdir -- "$DOCKER_CONFIG"' EXIT
+      docker login ghcr.io --username "$registry_user" --password-stdin >/dev/null
+      compose pull app
+    )
+  else
+    compose pull app
   fi
-  compose pull app
 fi
 
 step "Database"
 compose up --detach --wait db
 
-step "Stop old app before ownership migrations"
-# The old ownerless version must never run against the new private schema.
+step "Stop old app before migrations"
 compose stop app
 
 step "Migrations"
@@ -62,15 +93,35 @@ if ! curl --fail --silent --show-error --max-time 10 \
 fi
 echo
 
-step "Cleanup: keep the current and the previous image"
 { grep --invert-match --line-regexp --fixed-strings "$image" "$RELEASES_FILE" 2>/dev/null || true
   echo "$image"; } | tail -n 2 > "$RELEASES_FILE.new"
 mv "$RELEASES_FILE.new" "$RELEASES_FILE"
-docker image ls "${image%:*}" --format '{{.Repository}}:{{.Tag}}' | while read -r old; do
-  if ! grep --quiet --line-regexp --fixed-strings "$old" "$RELEASES_FILE"; then
-    docker image rm "$old" >/dev/null || echo "Warning: could not remove $old" >&2
+
+cleanup_images() (
+  staging_directory=/srv/personal-crm-staging
+  release_files=("$RELEASES_FILE")
+  if [ -d "$staging_directory" ]; then
+    # A staging deploy may have pulled an image that its app has yet to start.
+    exec 8>"$staging_directory/operations.lock"
+    if ! flock --nonblock 8; then
+      echo "Image cleanup skipped while staging is deploying."
+      exit 0
+    fi
+    if [ -f "$staging_directory/releases" ]; then
+      release_files+=("$staging_directory/releases")
+    fi
   fi
-done
-docker image prune --force >/dev/null
+  step "Cleanup: keep the recorded production and staging images"
+  docker image ls "${image%:*}" --format '{{.Repository}}:{{.Tag}}' | while read -r old; do
+    if ! grep --quiet --line-regexp --fixed-strings "$old" "${release_files[@]}"; then
+      docker image rm "$old" >/dev/null || echo "Warning: could not remove $old" >&2
+    fi
+  done
+  docker image prune --force >/dev/null
+)
+
+if [ "$deploy_environment" = prod ]; then
+  cleanup_images
+fi
 
 step "Deployed $image"
