@@ -62,6 +62,12 @@ const frequencyOptions = [
   })),
 ];
 
+const birthdayFields = [
+  ["birthdayDay", "День"],
+  ["birthdayMonth", "Месяц"],
+  ["birthdayYear", "Год"],
+] as const;
+
 export function ContactForm(props: ContactFormProps) {
   const [formKey, setFormKey] = useState(0);
   const visible = useRef(false);
@@ -182,6 +188,33 @@ function ContactFormFields({
           errors={state.errors?.workplace}
         />
       </div>
+
+      <fieldset
+        className="min-w-0"
+        aria-describedby={
+          state.errors?.birthdayDay ? errorId("birthdayDay") : undefined
+        }
+      >
+        <legend className="mb-2 text-14 leading-none font-semibold text-ink-soft">
+          Дата рождения
+        </legend>
+        <div className="grid grid-cols-3 gap-2">
+          {birthdayFields.map(([field, label]) => (
+            <div key={field} className="flex min-w-0 flex-col gap-2">
+              <Label htmlFor={fieldId(field)}>{label}</Label>
+              <Input
+                {...fieldProps(field)}
+                inputMode="numeric"
+                autoComplete="off"
+              />
+            </div>
+          ))}
+        </div>
+        <FieldError
+          id={errorId("birthdayDay")}
+          errors={state.errors?.birthdayDay}
+        />
+      </fieldset>
 
       {/* Real radio inputs, visually hidden: they work with FormData and the keyboard */}
       <fieldset

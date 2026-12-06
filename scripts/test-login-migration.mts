@@ -119,8 +119,21 @@ try {
   assert.equal(owner.email_verified, false);
   for (const [table, rows] of Object.entries(after)) {
     const preserved = rows.map((row) => {
-      const { owner_id, ...fields } = row as Record<string, unknown>;
+      const {
+        owner_id,
+        birthday_day,
+        birthday_month,
+        birthday_year,
+        ...fields
+      } = row as Record<string, unknown>;
       if (table !== "notes") assert.equal(owner_id, owner.id, `${table} owner`);
+      if (table === "contacts") {
+        assert.deepEqual(
+          [birthday_day, birthday_month, birthday_year],
+          [null, null, null],
+          "Existing contacts must have an empty birthday",
+        );
+      }
       return fields;
     });
     assert.deepEqual(

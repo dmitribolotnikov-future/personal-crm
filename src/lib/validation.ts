@@ -21,44 +21,106 @@ const optionalText = (max: number) =>
     .max(max, `Не длиннее ${max} символов`)
     .transform((value) => value || null);
 
-export const contactSchema = z.object({
-  groupIds: z
-    .array(
-      z
-        .string()
-        .refine(
-          (value) => parseId(value) !== null,
-          "Выберите группы из списка",
-        ),
-    )
-    .transform((values) => [...new Set(values.map(Number))]),
-  name: z
-    .string()
-    .trim()
-    .min(1, "Укажите имя")
-    .max(200, "Не длиннее 200 символов"),
-  about: optionalText(500),
-  howWeMet: optionalText(1000),
-  phone: optionalText(50),
-  email: z
-    .string()
-    .trim()
-    .max(254, "Не длиннее 254 символов")
-    .refine(
-      (value) => value === "" || z.email().safeParse(value).success,
-      "Похоже, в адресе почты ошибка",
-    )
-    .transform((value) => value || null),
-  workplace: optionalText(200),
-  // The form sends "" for "not set"; anything else must be one of the four choices
-  contactFrequency: z
-    .string()
-    .refine(
-      (value) => value === "" || isContactFrequency(value),
-      "Выберите частоту из списка",
-    )
-    .transform((value) => (isContactFrequency(value) ? value : null)),
-});
+const birthdayPart = z.string().default("");
+
+export const contactSchema = z
+  .object({
+    birthdayDay: birthdayPart,
+    birthdayMonth: birthdayPart,
+    birthdayYear: birthdayPart,
+    groupIds: z
+      .array(
+        z
+          .string()
+          .refine(
+            (value) => parseId(value) !== null,
+            "Выберите группы из списка",
+          ),
+      )
+      .transform((values) => [...new Set(values.map(Number))]),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Укажите имя")
+      .max(200, "Не длиннее 200 символов"),
+    about: optionalText(500),
+    howWeMet: optionalText(1000),
+    phone: optionalText(50),
+    email: z
+      .string()
+      .trim()
+      .max(254, "Не длиннее 254 символов")
+      .refine(
+        (value) => value === "" || z.email().safeParse(value).success,
+        "Похоже, в адресе почты ошибка",
+      )
+      .transform((value) => value || null),
+    workplace: optionalText(200),
+    // The form sends "" for "not set"; anything else must be one of the four choices
+    contactFrequency: z
+      .string()
+      .refine(
+        (value) => value === "" || isContactFrequency(value),
+        "Выберите частоту из списка",
+      )
+      .transform((value) => (isContactFrequency(value) ? value : null)),
+  })
+  .transform(({ birthdayDay, birthdayMonth, birthdayYear, ...fields }, ctx) => {
+    const day = Number(birthdayDay);
+    const month = Number(birthdayMonth);
+    const year = Number(birthdayYear);
+    if (birthdayDay === "" && birthdayMonth === "" && birthdayYear === "") {
+      return {
+        ...fields,
+        birthdayDay: null,
+        birthdayMonth: null,
+        birthdayYear: null,
+      };
+    }
+    const validYear =
+      birthdayYear === "" || (/^[0-9]{1,4}$/.test(birthdayYear) && year >= 1);
+    const calendarYear = year || 2000;
+    const leap =
+      calendarYear % 4 === 0 &&
+      (calendarYear % 100 !== 0 || calendarYear % 400 === 0);
+    const monthDays = [
+      31,
+      leap ? 29 : 28,
+      31,
+      30,
+      31,
+      30,
+      31,
+      31,
+      30,
+      31,
+      30,
+      31,
+    ];
+    if (
+      !validYear ||
+      !/^[0-9]{1,2}$/.test(birthdayMonth) ||
+      !/^[0-9]{1,2}$/.test(birthdayDay) ||
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > monthDays[month - 1]
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["birthdayDay"],
+        message:
+          "Укажите существующую дату рождения или очистите все поля даты",
+      });
+      return z.NEVER;
+    }
+    return {
+      ...fields,
+      birthdayDay: day,
+      birthdayMonth: month,
+      birthdayYear: year || null,
+    };
+  });
 
 export const noteSchema = z.object({
   body: z

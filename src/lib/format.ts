@@ -17,6 +17,16 @@ const dayMonthFormat = new Intl.DateTimeFormat("ru-RU", {
   month: "long",
 });
 
+export function formatBirthday(
+  day: number | null,
+  month: number | null,
+  year: number | null = null,
+) {
+  if (day === null || month === null) return null;
+  const date = dayMonthFormat.format(new Date(2000, month - 1, day, 12));
+  return year === null ? date : `${date} ${year}`;
+}
+
 // "12 ноября 2026"; the year is added by hand to avoid the trailing "г."
 export function formatCalendarDate({ year, month, day }: CalendarDate): string {
   // Noon, so a daylight saving jump around midnight cannot move the day

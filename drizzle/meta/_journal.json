@@ -36,6 +36,13 @@
       "when": 1794265114098,
       "tag": "0004_login",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796589046331,
+      "tag": "0005_contact_birthdays",
+      "breakpoints": true
     }
   ]
 }
