@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import type { getDb } from "../db/index.ts";
+import { runQuery } from "../db/query-error";
 import {
   contactGroupMemberships,
   contactGroups,
@@ -32,39 +33,25 @@ export function createUserData(db: ReturnType<typeof getDb>, ownerId: string) {
     );
   return {
     async listGroups() {
-      return db
-        .select({ id: contactGroups.id, name: contactGroups.name })
-        .from(contactGroups)
-        .where(eq(contactGroups.ownerId, ownerId))
-        .orderBy(asc(contactGroups.name), asc(contactGroups.id));
+      return runQuery(
+        db
+          .select({ id: contactGroups.id, name: contactGroups.name })
+          .from(contactGroups)
+          .where(eq(contactGroups.ownerId, ownerId))
+          .orderBy(asc(contactGroups.name), asc(contactGroups.id)),
+      );
     },
     async getGroup(id: number) {
-      const [row] = await db
-        .select({ id: contactGroups.id, name: contactGroups.name })
-        .from(contactGroups)
-        .where(ownedGroup(id));
+      const [row] = await runQuery(
+        db
+          .select({ id: contactGroups.id, name: contactGroups.name })
+          .from(contactGroups)
+          .where(ownedGroup(id)),
+      );
       return row ?? null;
     },
     async listGroupContacts(groupId: number) {
-      return db
-        .select({ id: contacts.id, name: contacts.name, about: contacts.about })
-        .from(contacts)
-        .innerJoin(
-          contactGroupMemberships,
-          and(
-            eq(contacts.id, contactGroupMemberships.contactId),
-            eq(contactGroupMemberships.ownerId, ownerId),
-          ),
-        )
-        .innerJoin(
-          contactGroups,
-          eq(contactGroups.id, contactGroupMemberships.groupId),
-        )
-        .where(and(eq(contacts.ownerId, ownerId), ownedGroup(groupId)))
-        .orderBy(asc(contacts.name), asc(contacts.id));
-    },
-    async listContacts() {
-      const [rows, memberships] = await Promise.all([
+      return runQuery(
         db
           .select({
             id: contacts.id,
@@ -72,16 +59,44 @@ export function createUserData(db: ReturnType<typeof getDb>, ownerId: string) {
             about: contacts.about,
           })
           .from(contacts)
-          .where(eq(contacts.ownerId, ownerId))
+          .innerJoin(
+            contactGroupMemberships,
+            and(
+              eq(contacts.id, contactGroupMemberships.contactId),
+              eq(contactGroupMemberships.ownerId, ownerId),
+            ),
+          )
+          .innerJoin(
+            contactGroups,
+            eq(contactGroups.id, contactGroupMemberships.groupId),
+          )
+          .where(and(eq(contacts.ownerId, ownerId), ownedGroup(groupId)))
           .orderBy(asc(contacts.name), asc(contacts.id)),
-        db
-          .select({
-            contactId: contactGroupMemberships.contactId,
-            groupId: contactGroupMemberships.groupId,
-          })
-          .from(contactGroupMemberships)
-          .where(eq(contactGroupMemberships.ownerId, ownerId))
-          .orderBy(asc(contactGroupMemberships.groupId)),
+      );
+    },
+    async listContacts() {
+      const [rows, memberships] = await Promise.all([
+        runQuery(
+          db
+            .select({
+              id: contacts.id,
+              name: contacts.name,
+              about: contacts.about,
+            })
+            .from(contacts)
+            .where(eq(contacts.ownerId, ownerId))
+            .orderBy(asc(contacts.name), asc(contacts.id)),
+        ),
+        runQuery(
+          db
+            .select({
+              contactId: contactGroupMemberships.contactId,
+              groupId: contactGroupMemberships.groupId,
+            })
+            .from(contactGroupMemberships)
+            .where(eq(contactGroupMemberships.ownerId, ownerId))
+            .orderBy(asc(contactGroupMemberships.groupId)),
+        ),
       ]);
       const groups = new Map<number, number[]>();
       for (const row of memberships) {
@@ -95,68 +110,76 @@ export function createUserData(db: ReturnType<typeof getDb>, ownerId: string) {
       }));
     },
     async listContactGroups(contactId: number) {
-      return db
-        .select({ id: contactGroups.id, name: contactGroups.name })
-        .from(contactGroups)
-        .innerJoin(
-          contactGroupMemberships,
-          and(
-            eq(contactGroups.id, contactGroupMemberships.groupId),
-            eq(contactGroupMemberships.ownerId, ownerId),
-          ),
-        )
-        .where(
-          and(
-            eq(contactGroupMemberships.contactId, idSchema.parse(contactId)),
-            eq(contactGroups.ownerId, ownerId),
-          ),
-        )
-        .orderBy(asc(contactGroups.name), asc(contactGroups.id));
+      return runQuery(
+        db
+          .select({ id: contactGroups.id, name: contactGroups.name })
+          .from(contactGroups)
+          .innerJoin(
+            contactGroupMemberships,
+            and(
+              eq(contactGroups.id, contactGroupMemberships.groupId),
+              eq(contactGroupMemberships.ownerId, ownerId),
+            ),
+          )
+          .where(
+            and(
+              eq(contactGroupMemberships.contactId, idSchema.parse(contactId)),
+              eq(contactGroups.ownerId, ownerId),
+            ),
+          )
+          .orderBy(asc(contactGroups.name), asc(contactGroups.id)),
+      );
     },
     async listOverdueContacts() {
-      const rows = await db
-        .select({
-          id: contacts.id,
-          name: contacts.name,
-          contactFrequency: contacts.contactFrequency,
-          contactFrequencySetAt: contacts.contactFrequencySetAt,
-          lastNoteAt: max(notes.createdAt),
-        })
-        .from(contacts)
-        .leftJoin(notes, eq(notes.contactId, contacts.id))
-        .where(
-          and(
-            eq(contacts.ownerId, ownerId),
-            isNotNull(contacts.contactFrequency),
-          ),
-        )
-        .groupBy(contacts.id)
-        .orderBy(asc(contacts.name), asc(contacts.id));
+      const rows = await runQuery(
+        db
+          .select({
+            id: contacts.id,
+            name: contacts.name,
+            contactFrequency: contacts.contactFrequency,
+            contactFrequencySetAt: contacts.contactFrequencySetAt,
+            lastNoteAt: max(notes.createdAt),
+          })
+          .from(contacts)
+          .leftJoin(notes, eq(notes.contactId, contacts.id))
+          .where(
+            and(
+              eq(contacts.ownerId, ownerId),
+              isNotNull(contacts.contactFrequency),
+            ),
+          )
+          .groupBy(contacts.id)
+          .orderBy(asc(contacts.name), asc(contacts.id)),
+      );
       return selectOverdueContacts(rows, new Date());
     },
     async getContact(id: number) {
-      const [row] = await db.select().from(contacts).where(ownedContact(id));
+      const [row] = await runQuery(
+        db.select().from(contacts).where(ownedContact(id)),
+      );
       return row ?? null;
     },
     async listNotes(contactId: number) {
-      return db
-        .select({
-          id: notes.id,
-          contactId: notes.contactId,
-          body: notes.body,
-          createdAt: notes.createdAt,
-          updatedAt: notes.updatedAt,
-        })
-        .from(notes)
-        .innerJoin(contacts, eq(contacts.id, notes.contactId))
-        .where(ownedContact(contactId))
-        .orderBy(desc(notes.createdAt), desc(notes.id));
+      return runQuery(
+        db
+          .select({
+            id: notes.id,
+            contactId: notes.contactId,
+            body: notes.body,
+            createdAt: notes.createdAt,
+            updatedAt: notes.updatedAt,
+          })
+          .from(notes)
+          .innerJoin(contacts, eq(contacts.id, notes.contactId))
+          .where(ownedContact(contactId))
+          .orderBy(desc(notes.createdAt), desc(notes.id)),
+      );
     },
     async deleteContact(id: number) {
-      await db.delete(contacts).where(ownedContact(id));
+      await runQuery(db.delete(contacts).where(ownedContact(id)));
     },
     async deleteGroup(id: number) {
-      await db.delete(contactGroups).where(ownedGroup(id));
+      await runQuery(db.delete(contactGroups).where(ownedGroup(id)));
     },
     async addNote(contactId: number, body: string): Promise<NoteFormState> {
       const id = idSchema.parse(contactId);
@@ -166,8 +189,10 @@ export function createUserData(db: ReturnType<typeof getDb>, ownerId: string) {
           body,
           errors: parsed.error.issues.map((issue) => issue.message),
         };
-      const result = await db.execute(
-        sql`insert into ${notes} (contact_id, body) select ${contacts.id}, ${parsed.data.body}::text from ${contacts} where ${contacts.id}=${id} and ${contacts.ownerId}=${ownerId} returning id`,
+      const result = await runQuery(
+        db.execute(
+          sql`insert into ${notes} (contact_id, body) select ${contacts.id}, ${parsed.data.body}::text from ${contacts} where ${contacts.id}=${id} and ${contacts.ownerId}=${ownerId} returning id`,
+        ),
       );
       return result.rowCount
         ? { ok: true }
@@ -180,22 +205,26 @@ export function createUserData(db: ReturnType<typeof getDb>, ownerId: string) {
           body,
           errors: parsed.error.issues.map((issue) => issue.message),
         };
-      const rows = await db
-        .update(notes)
-        .set({ body: parsed.data.body })
-        .where(ownedNote(noteId))
-        .returning({ id: notes.id });
+      const rows = await runQuery(
+        db
+          .update(notes)
+          .set({ body: parsed.data.body })
+          .where(ownedNote(noteId))
+          .returning({ id: notes.id }),
+      );
       return rows.length
         ? { ok: true }
         : { body, errors: ["Заметка не найдена: возможно, её уже удалили"] };
     },
     async deleteNote(id: number) {
-      await db.delete(notes).where(ownedNote(id));
+      await runQuery(db.delete(notes).where(ownedNote(id)));
     },
     async markContacted(contactId: number) {
       const id = idSchema.parse(contactId);
-      await db.execute(
-        sql`insert into ${notes} (contact_id, body) select ${contacts.id}, 'Связались'::text from ${contacts} where ${contacts.id}=${id} and ${contacts.ownerId}=${ownerId}`,
+      await runQuery(
+        db.execute(
+          sql`insert into ${notes} (contact_id, body) select ${contacts.id}, 'Связались'::text from ${contacts} where ${contacts.id}=${id} and ${contacts.ownerId}=${ownerId}`,
+        ),
       );
     },
   };
