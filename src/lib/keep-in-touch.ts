@@ -31,7 +31,7 @@ export function frequencyPhrase(frequency: ContactFrequency): string {
 // A day without a time; month is 1-12
 export type CalendarDate = { year: number; month: number; day: number };
 
-function toCalendarDate(moment: Date): CalendarDate {
+export function toCalendarDate(moment: Date): CalendarDate {
   return {
     year: moment.getFullYear(),
     month: moment.getMonth() + 1,
@@ -40,7 +40,7 @@ function toCalendarDate(moment: Date): CalendarDate {
 }
 
 // Days since the epoch: a whole number, so differences ignore daylight saving time
-function dayNumber({ year, month, day }: CalendarDate): number {
+export function dayNumber({ year, month, day }: CalendarDate): number {
   return Date.UTC(year, month - 1, day) / DAY_MS;
 }
 

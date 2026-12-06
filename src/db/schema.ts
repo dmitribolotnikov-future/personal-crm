@@ -42,6 +42,9 @@ export const contacts = pgTable(
     phone: text("phone"),
     email: text("email"),
     workplace: text("workplace"),
+    birthdayDay: integer("birthday_day"),
+    birthdayMonth: integer("birthday_month"),
+    birthdayYear: integer("birthday_year"),
     contactFrequency: text("contact_frequency", { enum: contactFrequencies }),
     // When the frequency was set or last changed; the countdown start for a contact without notes
     contactFrequencySetAt: timestamp("contact_frequency_set_at", {
@@ -52,6 +55,26 @@ export const contacts = pgTable(
   (table) => [
     unique("contacts_owner_id_id_unique").on(table.ownerId, table.id),
     index("contacts_owner_id_idx").on(table.ownerId),
+    check(
+      "contacts_birthday_check",
+      sql`(
+        (${table.birthdayDay} is null and ${table.birthdayMonth} is null and ${table.birthdayYear} is null)
+        or (
+          ${table.birthdayDay} is not null and ${table.birthdayMonth} is not null
+          and ${table.birthdayMonth} between 1 and 12
+          and (${table.birthdayYear} is null or ${table.birthdayYear} between 1 and 9999)
+          and ${table.birthdayDay} between 1 and case
+            when ${table.birthdayMonth} = 2 then case
+              when ${table.birthdayYear} is null or (
+                ${table.birthdayYear} % 4 = 0 and
+                (${table.birthdayYear} % 100 <> 0 or ${table.birthdayYear} % 400 = 0)
+              ) then 29 else 28 end
+            when ${table.birthdayMonth} in (4, 6, 9, 11) then 30
+            else 31
+          end
+        )
+      )`,
+    ),
     check(
       "contacts_contact_frequency_check",
       sql`${table.contactFrequency} in (${sql.raw(

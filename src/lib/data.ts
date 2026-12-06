@@ -26,6 +26,9 @@ export async function listContactGroups(id: number) {
 export async function listOverdueContacts() {
   return (await currentData()).listOverdueContacts();
 }
+export async function listUpcomingBirthdays() {
+  return (await currentData()).listUpcomingBirthdays();
+}
 export async function getContact(id: number) {
   return (await currentData()).getContact(id);
 }

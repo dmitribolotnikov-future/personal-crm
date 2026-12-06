@@ -14,7 +14,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getContact, listContactGroups, listNotes } from "@/lib/data";
-import { formatCalendarDate, formatDateTime, phoneHref } from "@/lib/format";
+import {
+  formatBirthday,
+  formatCalendarDate,
+  formatDateTime,
+  phoneHref,
+} from "@/lib/format";
 import {
   formatOverdue,
   frequencyPhrase,
@@ -68,6 +73,15 @@ async function ContactDetails({
       href: contact.email && `mailto:${contact.email}`,
     },
     { label: "Место работы", value: contact.workplace, href: null },
+    {
+      label: "Дата рождения",
+      value: formatBirthday(
+        contact.birthdayDay,
+        contact.birthdayMonth,
+        contact.birthdayYear,
+      ),
+      href: null,
+    },
   ].filter((detail) => detail.value);
 
   const keepInTouch = getKeepInTouchState({

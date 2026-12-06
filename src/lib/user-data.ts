@@ -9,6 +9,7 @@ import {
   notes,
 } from "../db/schema.ts";
 import { selectOverdueContacts } from "./keep-in-touch.ts";
+import { selectUpcomingBirthdays } from "./birthdays";
 import { idSchema, noteSchema } from "./validation.ts";
 import type { NoteFormState } from "./form-state.ts";
 
@@ -158,6 +159,23 @@ export function createUserData(db: ReturnType<typeof getDb>, ownerId: string) {
         db.select().from(contacts).where(ownedContact(id)),
       );
       return row ?? null;
+    },
+    async listUpcomingBirthdays() {
+      const rows = await runQuery(
+        db
+          .select({
+            id: contacts.id,
+            name: contacts.name,
+            birthdayDay: contacts.birthdayDay,
+            birthdayMonth: contacts.birthdayMonth,
+          })
+          .from(contacts)
+          .where(
+            and(eq(contacts.ownerId, ownerId), isNotNull(contacts.birthdayDay)),
+          )
+          .orderBy(asc(contacts.name), asc(contacts.id)),
+      );
+      return selectUpcomingBirthdays(rows, new Date());
     },
     async listNotes(contactId: number) {
       return runQuery(

@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Дни рождения в личной CRM</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&family=Onest:wght@400;500;600;700&display=swap"
+    />
+    <style>
+      :root {
+        --color-bg: #fbfafa;
+        --color-white: #ffffff;
+        --color-ink: #0d0c22;
+        --color-ink-soft: #3d3d4e;
+        --color-muted-2: #5a5866;
+        --color-accent-ink: #b8461a;
+        --color-powder: #f8dfd2;
+        --color-gray-2: #f7f5f8;
+        --color-line: #e4e2ea;
+        --font-onest: Onest, system-ui, sans-serif;
+        --font-jetbrains-mono: "JetBrains Mono", monospace;
+        --font-sans: var(--font-onest);
+        --font-mono: var(--font-jetbrains-mono);
+        --font-weight-bold: 700;
+        --text-14: 14px;
+        --text-16: 16px;
+        --text-18: 18px;
+        --text-24: 24px;
+        --text-34: 34px;
+        --text-42: 42px;
+        --leading-body: 1.5;
+        --leading-title: 1.2;
+        --tracking-tight-40: -0.04em;
+        --spacing: 4px;
+        --radius-12: 12px;
+        --radius-16: 16px;
+        --radius-24: 24px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--color-bg);
+        color: var(--color-ink);
+        font: var(--text-16)/var(--leading-body) var(--font-sans);
+      }
+      main {
+        max-width: calc(240 * var(--spacing));
+        margin: auto;
+        padding: calc(12 * var(--spacing)) calc(5 * var(--spacing));
+      }
+      header {
+        padding-bottom: calc(6 * var(--spacing));
+        border-bottom: 1px solid var(--color-line);
+      }
+      section {
+        margin-top: calc(9 * var(--spacing));
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: var(--leading-title);
+      }
+      h1 {
+        font-size: var(--text-42);
+        letter-spacing: var(--tracking-tight-40);
+        margin-block: calc(2 * var(--spacing));
+      }
+      h2 {
+        font-size: var(--text-24);
+        margin-bottom: calc(4 * var(--spacing));
+      }
+      h3 {
+        font-size: var(--text-18);
+        margin-bottom: calc(2 * var(--spacing));
+      }
+      p + p {
+        margin-top: calc(2 * var(--spacing));
+      }
+      .status,
+      .muted,
+      figcaption,
+      .relation {
+        color: var(--color-muted-2);
+        font-size: var(--text-14);
+      }
+      .status,
+      a {
+        color: var(--color-accent-ink);
+      }
+      .stack,
+      .grid {
+        display: grid;
+        gap: calc(4 * var(--spacing));
+      }
+      .grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      }
+      .panel {
+        padding: calc(4 * var(--spacing));
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-24);
+        background: var(--color-white);
+      }
+      .new {
+        padding: calc(3 * var(--spacing));
+        border: 1px dashed var(--color-accent-ink);
+        border-radius: var(--radius-12);
+        background: var(--color-powder);
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin-top: calc(2 * var(--spacing));
+      }
+      .mock {
+        display: grid;
+        gap: calc(3 * var(--spacing));
+      }
+      .mock h3,
+      .table h3 {
+        margin: 0;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: calc(2 * var(--spacing));
+        padding: calc(2 * var(--spacing)) 0;
+        border-top: 1px solid var(--color-line);
+      }
+      .fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(2 * var(--spacing));
+        margin-top: calc(2 * var(--spacing));
+      }
+      .field {
+        padding: var(--spacing) calc(2 * var(--spacing));
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-12);
+        background: var(--color-white);
+      }
+      .rule {
+        padding: calc(3 * var(--spacing)) calc(4 * var(--spacing));
+        border-left: var(--spacing) solid var(--color-powder);
+        background: var(--color-gray-2);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(3 * var(--spacing));
+        margin-bottom: calc(3 * var(--spacing));
+      }
+      .legend span {
+        padding: var(--spacing) calc(2 * var(--spacing));
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-12);
+      }
+      .legend .new {
+        border-color: var(--color-accent-ink);
+        border-style: dashed;
+      }
+      .table {
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-16);
+        overflow: hidden;
+      }
+      .table > * {
+        padding: calc(2 * var(--spacing)) calc(3 * var(--spacing));
+      }
+      .table h3 {
+        background: var(--color-gray-2);
+      }
+      .table .new {
+        margin: 0 calc(2 * var(--spacing)) calc(2 * var(--spacing));
+      }
+      .relation {
+        text-align: center;
+        padding: calc(2 * var(--spacing));
+      }
+      code {
+        font: var(--text-14) var(--font-mono);
+        overflow-wrap: anywhere;
+      }
+      .details {
+        margin-top: calc(4 * var(--spacing));
+      }
+      .checks {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .checks li + li {
+        border-top: 1px solid var(--color-line);
+      }
+      .checks label {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: start;
+        gap: calc(3 * var(--spacing));
+        padding: calc(3 * var(--spacing)) 0;
+        cursor: pointer;
+      }
+      .checks input {
+        margin-top: var(--spacing);
+        accent-color: var(--color-accent-ink);
+      }
+      .checks span {
+        display: block;
+        color: var(--color-ink-soft);
+      }
+      @media (max-width: 520px) {
+        main {
+          padding: calc(6 * var(--spacing)) calc(3 * var(--spacing));
+        }
+        h1 {
+          font-size: var(--text-34);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="status">
+          Спроектирована · 0 из 7 задач · автотесты запланированы
+        </p>
+        <h1>Дни рождения</h1>
+        <p>
+          В контакте можно будет сохранить день и месяц рождения, а при желании
+          и год. На главной будет видно, кого поздравить сегодня и в следующие
+          шесть дней.
+        </p>
+      </header>
+
+      <section>
+        <h2>Что появится на экранах</h2>
+        <div class="grid">
+          <figure class="panel">
+            <div class="mock">
+              <h3>Контакты</h3>
+              <div class="muted">Пора связаться</div>
+              <div class="new">
+                <h3>Скоро день рождения</h3>
+                <div class="row">
+                  <strong>Анна Соколова</strong><span>6 декабря</span>
+                </div>
+                <div class="row">
+                  <strong>Павел Орлов</strong><span>8 декабря</span>
+                </div>
+                <div class="row">
+                  <strong>Мария Волкова</strong><span>12 декабря</span>
+                </div>
+              </div>
+              <div class="muted">Поиск и общий список контактов</div>
+            </div>
+            <figcaption>
+              Главная, если сегодня 6 декабря. Строка ведёт в карточку.
+            </figcaption>
+          </figure>
+          <figure class="panel">
+            <div class="mock">
+              <h3>Добавить контакт</h3>
+              <div class="field">Имя · Анна Соколова</div>
+              <div class="new">
+                <strong>Дата рождения</strong>
+                <div class="fields">
+                  <span class="field">День · 6</span
+                  ><span class="field">Месяц · декабрь</span
+                  ><span class="field">Год · пусто</span>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              При создании контакта дату можно оставить пустой.
+            </figcaption>
+          </figure>
+          <figure class="panel">
+            <div class="mock">
+              <h3>Редактировать контакт</h3>
+              <div class="field">Имя · Павел Орлов</div>
+              <div class="new">
+                <strong>Дата рождения</strong>
+                <div class="fields">
+                  <span class="field">День · 8</span
+                  ><span class="field">Месяц · декабрь</span
+                  ><span class="field">Год · 1985</span>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              В форме можно исправить дату или очистить все три поля.
+            </figcaption>
+          </figure>
+          <figure class="panel">
+            <div class="mock">
+              <h3>Анна Соколова</h3>
+              <div class="muted">Карточка контакта</div>
+              <div class="new">
+                <strong>Дата рождения</strong><br />6 декабря
+              </div>
+              <div class="muted">Заметки</div>
+            </div>
+            <figcaption>
+              Карточка показывает год, если его сохранили.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2>Как это работает</h2>
+        <div class="stack">
+          <div class="rule">
+            <strong>День и месяц вводятся вместе.</strong> Например, 5 декабря
+            можно сохранить с годом или без него. Для даты 31 апреля форма
+            покажет ошибку и сохранит введённые значения для исправления.
+          </div>
+          <div class="rule">
+            <strong>В окне ровно семь календарных дней.</strong> Если сегодня 6
+            декабря, подходят даты с 6 по 12 декабря включительно. «Сегодня»
+            берётся в том же часовом поясе, что и даты заметок.
+          </div>
+          <div class="rule">
+            <strong>Ближайшая дата сверху.</strong> Дни рождения повторяются
+            каждый год. Если сегодня 29 декабря, 1 января уже попадёт в список.
+          </div>
+          <div class="rule">
+            <strong
+              >29 февраля переносится на 1 марта в невисокосный год.</strong
+            >
+            В високосный год используется 29 февраля. В карточке остаётся дата
+            рождения, которую ввели.
+          </div>
+          <div class="rule">
+            <strong>Блок показывает только свои контакты.</strong> Поиск и
+            фильтры общего списка на блок не влияют. Если подходящих дат нет,
+            блок скрыт.
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Модель данных до и после</h2>
+        <div class="legend">
+          <span>Как было</span><span class="new">Новое</span>
+        </div>
+        <div class="grid">
+          <article class="panel">
+            <h3>Сейчас</h3>
+            <div class="table">
+              <h3><code>user</code></h3>
+              <p>Учётная запись владельца · <code>id</code></p>
+            </div>
+            <div class="relation">↓ У владельца может быть много контактов</div>
+            <div class="table">
+              <h3><code>contacts</code></h3>
+              <p>
+                Имя и сведения о контакте<br /><code>owner_id</code> — владелец
+              </p>
+            </div>
+            <div class="relation">↓ У контакта может быть много заметок</div>
+            <div class="table">
+              <h3><code>notes</code></h3>
+              <p>Заметки по <code>contact_id</code></p>
+            </div>
+          </article>
+          <article class="panel">
+            <h3>После</h3>
+            <div class="table">
+              <h3><code>user</code></h3>
+              <p>Учётная запись владельца · <code>id</code></p>
+            </div>
+            <div class="relation">↓ У владельца может быть много контактов</div>
+            <div class="table">
+              <h3><code>contacts</code></h3>
+              <p>
+                Имя и сведения о контакте<br /><code>owner_id</code> — владелец
+              </p>
+              <div class="new">
+                <code>birthday_day</code> — день<br /><code
+                  >birthday_month</code
+                >
+                — месяц<br /><code>birthday_year</code> — год, если известен
+              </div>
+            </div>
+            <div class="relation">↓ У контакта может быть много заметок</div>
+            <div class="table">
+              <h3><code>notes</code></h3>
+              <p>Заметки по <code>contact_id</code></p>
+            </div>
+          </article>
+        </div>
+        <div class="stack details">
+          <div class="rule">
+            <strong>Как выбираются свои контакты.</strong> Если Ирина вошла в
+            CRM, сервер берёт контакты с её идентификатором владельца. Анна из
+            списка Ирины попадает в выборку, а Павел из списка Олега остаётся у
+            Олега, даже если их дни рождения совпадают.
+          </div>
+          <article class="panel">
+            <h3>Одно обновление базы</h3>
+            <p>
+              Добавит к контакту день, месяц и год и проверку согласованности
+              полей. У существующих контактов все три поля будут пустыми.
+              Заполненные ранее сведения сохранятся.
+            </p>
+          </article>
+          <p>
+            <strong>Откат.</strong> Через
+            <em>Deploy prod → rollback</em> возвращается предыдущая версия
+            приложения. Добавленные поля остаются в базе вместе с сохранёнными
+            датами.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Как проверить руками</h2>
+        <p class="muted">
+          Чек-лист для версии с фичей. Для проверок Нового года и февраля
+          используйте тестовую среду с нужной датой.
+        </p>
+        <ol class="checks">
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Полная дата.</strong> Создайте контакт с датой 5
+                декабря 1985 года. Откройте карточку и редактирование → в обоих
+                местах видны день, месяц и год.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Год неизвестен.</strong> Сохраните 5 декабря с пустым
+                годом → в карточке 5 декабря, при редактировании год пуст.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Дата не указана.</strong> Создайте контакт с пустыми
+                полями даты → он сохранится, в карточке дата отсутствует.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Старый контакт.</strong> После обновления откройте
+                карточку и форму контакта, созданного раньше → даты нет, прежние
+                сведения доступны.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Изменение даты.</strong> Поменяйте дату вне окна на
+                сегодняшнюю → новая дата видна в карточке, контакт появился на
+                главной.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Очистка даты.</strong> У подходящего контакта очистите
+                день, месяц и год → дата исчезла из карточки, контакт ушёл из
+                блока.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Часть даты.</strong> При редактировании попробуйте
+                сохранить день без месяца, месяц без дня и один год → все три
+                попытки дают ошибку, прежняя дата сохранена.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Невозможные даты.</strong> Попробуйте сохранить 31
+                апреля и 29 февраля 2027 года → форма сообщает об ошибке и
+                сохраняет введённые значения.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>29 февраля без года.</strong> Сохраните день и месяц с
+                пустым годом → в карточке видно 29 февраля.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Границы и порядок.</strong> Задайте шести контактам
+                даты «вчера», «сегодня», «через два дня», «через шесть дней»,
+                «через семь дней» и пустую дату → видны только сегодня, +2 и +6
+                в таком порядке.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Новый год.</strong> На 29 декабря сохраните контакт с
+                датой 1 января → он появится в списке.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Невисокосный год.</strong> На 23 февраля 2027 года
+                добавьте контакты с датами 28 февраля и 29 февраля, последнюю
+                без года → контакт с датой 29 февраля идёт после первого,
+                поскольку учитывается 1 марта.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Високосный год.</strong> На 29 февраля 2028 года
+                откройте главную с контактом, у которого день рождения 29
+                февраля → контакт учитывается на сегодня.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Пустой блок.</strong> Откройте главную аккаунта без дат
+                в этом окне → заголовок и строки блока отсутствуют.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Переход.</strong> Нажмите на имя в блоке → открылась
+                карточка этого контакта.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Поиск и группы.</strong> Введите поиск и выберите
+                группу, скрывающие именинника в общем списке → состав блока
+                прежний.</span
+              ></label
+            >
+          </li>
+          <li>
+            <label
+              ><input type="checkbox" /><span
+                ><strong>Два аккаунта.</strong> В отдельных окнах войдите под
+                разными аккаунтами. Создайте по контакту с сегодняшней датой →
+                каждый аккаунт видит только своё имя. При проверке ответа
+                сервера в инструментах браузера чужого контакта также нет.</span
+              ></label
+            >
+          </li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>Что агент решил сам</h2>
+        <div class="grid">
+          <article class="panel">
+            <h3>На экране</h3>
+            <p>
+              Поставить блок рядом с «Пора связаться», скрывать его при пустом
+              списке и открывать карточку по строке. Поиск и группы действуют на
+              общий список. Для «сегодня» используется часовой пояс дат заметок.
+            </p>
+          </article>
+          <article class="panel">
+            <h3>Внутри приложения</h3>
+            <p>
+              Хранить три части даты в контакте, проверять ввод на сервере и
+              обновить базу одним шагом. Перед расчётом сервер выбирает только
+              контакты владельца.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>Что осталось неясным</h2>
+        <p>В документах открытых вопросов нет.</p>
+      </section>
+    </main>
+  </body>
+</html>

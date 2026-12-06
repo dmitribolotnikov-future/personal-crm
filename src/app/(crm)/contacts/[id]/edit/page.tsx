@@ -51,6 +51,9 @@ async function EditContactForm({
         phone: contact.phone ?? "",
         email: contact.email ?? "",
         workplace: contact.workplace ?? "",
+        birthdayDay: String(contact.birthdayDay ?? ""),
+        birthdayMonth: String(contact.birthdayMonth ?? ""),
+        birthdayYear: String(contact.birthdayYear ?? ""),
         contactFrequency: contact.contactFrequency ?? "",
         groupIds: selectedGroups.map((group) => String(group.id)),
       }}

@@ -9,12 +9,20 @@ export const contactFields = [
   "workplace",
   // A ContactFrequency value, or "" for "not set"
   "contactFrequency",
+  "birthdayDay",
+  "birthdayMonth",
+  "birthdayYear",
 ] as const;
 
 export type ContactField = (typeof contactFields)[number];
-export type ContactValues = Record<ContactField, string> & {
-  groupIds: string[];
-};
+type BirthdayField = "birthdayDay" | "birthdayMonth" | "birthdayYear";
+export type ContactValues = Record<
+  Exclude<ContactField, BirthdayField>,
+  string
+> &
+  Partial<Record<BirthdayField, string>> & {
+    groupIds: string[];
+  };
 
 export function readContactValues(formData: FormData): ContactValues {
   return {
