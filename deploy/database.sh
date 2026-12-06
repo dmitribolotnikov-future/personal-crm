@@ -14,13 +14,24 @@ step() {
 lock_operations() {
   # The lock lives in the environment directory alongside its Compose file.
   exec 9>operations.lock
-  if [ "${deploy_environment:-prod}" = staging ]; then
+  if [ "${deploy_environment:-prod}" = staging ] || [ "${1:-}" = wait ]; then
     flock 9
   elif ! flock --nonblock 9; then
     echo "Another deploy or restore is running. Try again after it finishes." >&2
     exit 1
   fi
 }
+
+prune_backups() (
+  local purpose="$1" expired
+  export LC_ALL=C
+  shopt -s nullglob
+  local files=(backups/*_"$purpose"_??????.dump)
+  expired=$(("${#files[@]}" - 7))
+  if (( expired > 0 )); then
+    rm -- "${files[@]:0:expired}"
+  fi
+)
 
 current_app() {
   # releases records successful deploys; the actual container can be newer after a failure.

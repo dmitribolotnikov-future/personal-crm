@@ -5,7 +5,7 @@
 # with a short-lived GHCR token on stdin when a registry user is given.
 # Order: backup → image → database → migrations → new app → smoke /health.
 # A failed step stops the script with an error; nothing is rolled back automatically
-# (manual rollback: rollback.sh).
+# (manual rollback: Deploy prod workflow).
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -56,6 +56,10 @@ if [ "$deploy_environment" = prod ]; then
       image="$(head -n 1 "$RELEASES_FILE")"
     fi
     step "Rollback to $image"
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+      echo "The rollback image is missing from this server: $image" >&2
+      exit 1
+    fi
   fi
 elif [ ! -f database-initialized ]; then
   echo "Initialize the staging database with restore.sh --staging before deployment." >&2
@@ -66,6 +70,7 @@ export APP_IMAGE="$image"
 if [ "$deploy_environment" = prod ]; then
   step "Database backup before deployment"
   backup_database "$current_image" pre-deploy
+  prune_backups pre-deploy
 fi
 
 step "Image $image"
@@ -118,25 +123,30 @@ mv "$RELEASES_FILE.new" "$RELEASES_FILE"
 
 cleanup_images() (
   staging_directory=/srv/personal-crm-staging
-  release_files=("$RELEASES_FILE")
+  protected="$(cat "$RELEASES_FILE")"
   if [ -d "$staging_directory" ]; then
-    # A staging deploy may have pulled an image that its app has yet to start.
+    # Wait until staging finishes pulling and starting its container.
     exec 8>"$staging_directory/operations.lock"
-    if ! flock --nonblock 8; then
-      echo "Image cleanup skipped while staging is deploying."
-      exit 0
-    fi
-    if [ -f "$staging_directory/releases" ]; then
-      release_files+=("$staging_directory/releases")
-    fi
+    flock 8
+    staging_images="$(docker ps --all \
+      --filter label=com.docker.compose.project=staging \
+      --filter label=com.docker.compose.service=app \
+      --format '{{.Image}}')"
+    protected+=$'\n'"$staging_images"
   fi
-  step "Cleanup: keep the recorded production and staging images"
+  step "Cleanup: remove unused CRM images older than two weeks"
+  cutoff="$(date -u -d '14 days ago' +%s)"
   docker image ls "${image%:*}" --format '{{.Repository}}:{{.Tag}}' | while read -r old; do
-    if ! grep --quiet --line-regexp --fixed-strings "$old" "${release_files[@]}"; then
-      docker image rm "$old" >/dev/null || echo "Warning: could not remove $old" >&2
+    if grep -Fxq -- "$old" <<< "$protected"; then
+      continue
+    fi
+    if ! created="$(docker image inspect --format '{{.Created}}' "$old")"; then
+      continue
+    fi
+    if (( $(date -u -d "$created" +%s) < cutoff )); then
+      docker image rm "$old" >/dev/null
     fi
   done
-  docker image prune --force >/dev/null
 )
 
 if [ "$deploy_environment" = prod ]; then
