@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { getDb } from "@/db";
+import { sanitizeQueryError } from "@/db/query-error";
 import { contactGroupMemberships, contactGroups, contacts } from "@/db/schema";
 import type { ContactFormState, ContactValues } from "@/lib/form-state";
 import { contactSchema, idSchema } from "@/lib/validation";
@@ -116,6 +117,6 @@ export async function saveContact(
     });
   } catch (error) {
     if (error instanceof ContactSaveError) return error.state;
-    throw error;
+    throw sanitizeQueryError(error);
   }
 }

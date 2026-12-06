@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
 import type { getDb } from "@/db";
+import { runQuery, sanitizeQueryError } from "@/db/query-error";
 import { contactGroupMemberships, contactGroups, contacts } from "@/db/schema";
 import type { GroupFormState } from "@/lib/form-state";
 import { groupSchema, idSchema } from "@/lib/validation";
@@ -36,15 +37,17 @@ export async function saveGroup(
   }
 
   const duplicate = { name, errors: ["Группа с таким названием уже есть"] };
-  const existing = await db
-    .select({ id: contactGroups.id })
-    .from(contactGroups)
-    .where(
-      and(
-        eq(contactGroups.normalizedName, parsed.data.normalizedName),
-        eq(contactGroups.ownerId, ownerId),
+  const existing = await runQuery(
+    db
+      .select({ id: contactGroups.id })
+      .from(contactGroups)
+      .where(
+        and(
+          eq(contactGroups.normalizedName, parsed.data.normalizedName),
+          eq(contactGroups.ownerId, ownerId),
+        ),
       ),
-    );
+  );
   if (existing.some((group) => group.id !== id)) return duplicate;
 
   try {
@@ -67,7 +70,7 @@ export async function saveGroup(
     return { ok: true, groupId: rows[0].id };
   } catch (error) {
     if (isNameConflict(error)) return duplicate;
-    throw error;
+    throw sanitizeQueryError(error);
   }
 }
 
@@ -111,6 +114,6 @@ export async function createGroupForContact(
     });
   } catch (error) {
     if (error instanceof GroupSaveError) return error.state;
-    throw error;
+    throw sanitizeQueryError(error);
   }
 }
