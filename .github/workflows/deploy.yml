@@ -75,5 +75,5 @@ jobs:
           DEPLOY_ENVIRONMENT: ${{ matrix.target.environment }}
           DEPLOY_DIRECTORY: ${{ matrix.target.directory }}
         run: |
-          tar -C deploy -cf - . | ssh server tar -xf - -C "$DEPLOY_DIRECTORY"
+          tar -C deploy -cf - . | ssh server tar --no-overwrite-dir -xf - -C "$DEPLOY_DIRECTORY"
           printf '%s' "$REGISTRY_TOKEN" | ssh server bash "$DEPLOY_DIRECTORY/deploy.sh" "$DEPLOY_ENVIRONMENT" "$IMAGE" "$GITHUB_ACTOR"
