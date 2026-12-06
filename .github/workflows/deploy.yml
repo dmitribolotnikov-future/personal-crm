@@ -6,11 +6,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# One deploy at a time: a newer push waits for the running deploy instead of cancelling it
-concurrency:
-  group: deploy-prod
-  cancel-in-progress: false
-
 env:
   IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
 
@@ -39,6 +34,17 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - environment: prod
+            directory: /srv/personal-crm
+          - environment: staging
+            directory: /srv/personal-crm-staging
+    concurrency:
+      group: deploy-${{ matrix.target.environment }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: read
@@ -66,6 +72,8 @@ jobs:
       - name: Deploy on the server
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_ENVIRONMENT: ${{ matrix.target.environment }}
+          DEPLOY_DIRECTORY: ${{ matrix.target.directory }}
         run: |
-          scp -q deploy/* server:/srv/personal-crm/
-          printf '%s' "$REGISTRY_TOKEN" | ssh server bash /srv/personal-crm/deploy.sh "$IMAGE" "$GITHUB_ACTOR"
+          tar -C deploy -cf - . | ssh server tar -xf - -C "$DEPLOY_DIRECTORY"
+          printf '%s' "$REGISTRY_TOKEN" | ssh server bash "$DEPLOY_DIRECTORY/deploy.sh" "$DEPLOY_ENVIRONMENT" "$IMAGE" "$GITHUB_ACTOR"

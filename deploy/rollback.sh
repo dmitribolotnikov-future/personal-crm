@@ -10,4 +10,4 @@ if [ "$(wc -l < releases)" -lt 2 ]; then
   exit 1
 fi
 
-exec bash deploy.sh "$(head -n 1 releases)"
+exec bash deploy.sh prod "$(head -n 1 releases)"

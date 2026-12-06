@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
-# Manual restore on the server: bash restore.sh <backup.dump>
-# Replaces only the prod database and restarts the same app container without migrations.
+# Manual restore on the server: bash restore.sh [--staging] <backup.dump>
+# Production replaces its database and restarts the same app without migrations.
+# Staging only imports into an empty database during initial setup.
 set -euo pipefail
 
+deploy_environment=prod
+if [ "${1:-}" = --staging ]; then
+  deploy_environment=staging
+  shift
+fi
 if [ "$#" -ne 1 ]; then
-  echo "Usage: bash restore.sh <backup.dump>" >&2
+  echo "Usage: bash restore.sh [--staging] <backup.dump>" >&2
   exit 1
 fi
 backup_file="$(realpath -e -- "$1")"
@@ -15,6 +21,39 @@ fi
 
 cd "$(dirname "$0")"
 source ./database.sh
+if [ "$deploy_environment" = staging ]; then
+  if [ "$(pwd -P)" != /srv/personal-crm-staging ] || [ ! -t 0 ]; then
+    echo "Run the initial staging restore interactively using the staging copy of restore.sh." >&2
+    exit 1
+  fi
+  lock_operations
+  if [ -e database-initialized ]; then
+    echo "The staging database has already been initialized." >&2
+    exit 1
+  fi
+  APP_IMAGE="$(tail -n 1 /srv/personal-crm/releases)"
+  export APP_IMAGE APP_PORT=3001 APP_MEMORY_LIMIT=384m DB_MEMORY_LIMIT=256m
+  echo "Backup: $backup_file"
+  echo "Target: the empty database in Compose project staging."
+  read -r -p 'Type yes to import this backup: ' confirmation
+  if [ "$confirmation" != yes ]; then
+    echo "Restore cancelled."
+    exit 1
+  fi
+  compose up --detach --wait db
+  validate_backup "$backup_file"
+  compose exec -T db sh -eu -c '
+    pg_restore --no-password --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" \
+      --no-owner --no-acl --exit-on-error --single-transaction
+  ' < "$backup_file"
+  touch database-initialized
+  exec 9>&-
+  exec bash deploy.sh staging "$APP_IMAGE"
+fi
+if [ "$(pwd -P)" != /srv/personal-crm ]; then
+  echo "Use the copy of restore.sh in /srv/personal-crm for production." >&2
+  exit 1
+fi
 lock_operations
 current_app
 export APP_IMAGE="$current_image"
