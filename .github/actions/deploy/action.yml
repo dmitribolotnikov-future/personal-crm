@@ -1,0 +1,45 @@
+name: Deploy CRM
+description: Upload deployment files and run the server deployment
+inputs:
+  target:
+    description: Server environment
+    required: true
+  version:
+    description: Image reference or production rollback option
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Set up deployment SSH
+      shell: bash
+      run: |
+        install -d -m 700 ~/.ssh
+        install -m 600 /dev/null ~/.ssh/deploy_key
+        printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+        printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+        cat > ~/.ssh/config <<EOF
+        Host server
+          HostName $DEPLOY_HOST
+          User $DEPLOY_USER
+          IdentityFile ~/.ssh/deploy_key
+          IdentitiesOnly yes
+          StrictHostKeyChecking yes
+        EOF
+    - name: Upload deployment files and run deployment
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        case "$TARGET" in
+          staging) directory=/srv/personal-crm-staging ;;
+          prod) directory=/srv/personal-crm ;;
+          *) echo "::error::Unknown deployment target."; exit 1 ;;
+        esac
+
+        tar -C deploy -cf - . | ssh server tar --no-overwrite-dir -xf - -C "$directory"
+        log_file=$(mktemp)
+        printf '%s' "$REGISTRY_TOKEN" |
+          ssh server bash "$directory/deploy.sh" "$TARGET" "$VERSION" "$GITHUB_ACTOR" | tee "$log_file"
+        deployed_sha=$(sed -n 's/^DEPLOYED_SHA=\([0-9a-f]\{40\}\)$/\1/p' "$log_file")
+        printf 'Deployed to **%s**: `%s`\n' "$TARGET" "$deployed_sha" >> "$GITHUB_STEP_SUMMARY"

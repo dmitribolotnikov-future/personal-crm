@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploys one app image from the environment directory:
 #   bash deploy.sh <prod|staging> <image> [<registry user>]
+#   bash deploy.sh prod --rollback
 # with a short-lived GHCR token on stdin when a registry user is given.
 # Order: backup → image → database → migrations → new app → smoke /health.
 # A failed step stops the script with an error; nothing is rolled back automatically
@@ -36,17 +37,35 @@ RELEASES_FILE="releases"
 
 image="${2:?an app image is required}"
 registry_user="${3:-}"
-export APP_IMAGE="$image"
 
 lock_operations
 
 if [ "$deploy_environment" = prod ]; then
-  step "Database backup before deployment"
   current_app
-  backup_database "$current_image" pre-deploy
+  if [ "$image" = --rollback ]; then
+    if [ ! -s "$RELEASES_FILE" ]; then
+      echo "No successful production deployment is recorded." >&2
+      exit 1
+    fi
+    image="$(tail -n 1 "$RELEASES_FILE")"
+    if [ "$image" = "$current_image" ]; then
+      if [ "$(wc -l < "$RELEASES_FILE")" -lt 2 ]; then
+        echo "No previous production version is recorded." >&2
+        exit 1
+      fi
+      image="$(head -n 1 "$RELEASES_FILE")"
+    fi
+    step "Rollback to $image"
+  fi
 elif [ ! -f database-initialized ]; then
   echo "Initialize the staging database with restore.sh --staging before deployment." >&2
   exit 1
+fi
+export APP_IMAGE="$image"
+
+if [ "$deploy_environment" = prod ]; then
+  step "Database backup before deployment"
+  backup_database "$current_image" pre-deploy
 fi
 
 step "Image $image"
@@ -125,3 +144,4 @@ if [ "$deploy_environment" = prod ]; then
 fi
 
 step "Deployed $image"
+echo "DEPLOYED_SHA=${image##*:}"
