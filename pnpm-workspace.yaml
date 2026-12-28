@@ -2,3 +2,7 @@ allowBuilds:
   esbuild: true
   sharp: false
   unrs-resolver: false
+
+overrides:
+  # Remove when Drizzle Kit drops the legacy loader or it supports patched esbuild.
+  "@esbuild-kit/core-utils@3.3.2>esbuild": "0.28.2"
